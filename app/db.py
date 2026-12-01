@@ -57,6 +57,29 @@ CREATE TABLE IF NOT EXISTS plan_terms (
     den      INTEGER NOT NULL CHECK (den > 0),
     PRIMARY KEY (plan_id, image_id)
 );
+
+-- 噪声标定版本:每个网格独立编号,从 1 开始;仅当方差有新增或变化时才建新版本。
+CREATE TABLE IF NOT EXISTS noise_calibrations (
+    grid_id    INTEGER NOT NULL REFERENCES grids (id),
+    version    INTEGER NOT NULL CHECK (version > 0),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (grid_id, version)
+);
+
+-- 方差增量档案:每个版本只记录该次新增 / 变化的曝光方差(不存全量快照)。
+-- 某版本下某曝光的有效方差 = version <= 该版本的最新一条记录。
+CREATE TABLE IF NOT EXISTS noise_calibration_entries (
+    grid_id     INTEGER NOT NULL REFERENCES grids (id),
+    version     INTEGER NOT NULL CHECK (version > 0),
+    exposure_id INTEGER NOT NULL REFERENCES exposures (id),
+    variance    TEXT NOT NULL,
+    PRIMARY KEY (grid_id, version, exposure_id),
+    FOREIGN KEY (grid_id, version)
+        REFERENCES noise_calibrations (grid_id, version) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_noise_entries_latest
+    ON noise_calibration_entries (grid_id, exposure_id, version);
 """
 
 
